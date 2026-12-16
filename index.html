@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0b0c">
+<title>buddX – Vibe gönder (titreme + Sıra onda)</title>
+<style>
+/* Figma: bupp! – Akış ekranları, 393×852, ekrana sığacak şekilde ölçeklenir. Sadece koyu tema. */
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0b0b0c;overflow:hidden;overscroll-behavior:none}
+body{display:flex;align-items:center;justify-content:center;font-family:-apple-system,"SF Pro",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#holder{position:relative;flex:none}
+#st{position:absolute;left:0;top:0;width:393px;height:852px;transform-origin:0 0;overflow:hidden;background:#161618;border-radius:var(--rad,0)}
+/* akış: dikey, her bupp! tam ekran, kaydırınca yerine oturur */
+#feed{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#feed::-webkit-scrollbar{display:none}
+.pg{position:relative;width:393px;height:852px;scroll-snap-align:start;scroll-snap-stop:always;background:#161618 0 0/393px 852px no-repeat}
+/* Vibe butonu (16,707 · 174×46); ikon 64,718 · 37×25 */
+.vbtn{position:absolute;left:16px;top:707px;width:174px;height:46px;border-radius:23px;border:0;background:none;padding:0;cursor:pointer}
+.vin{position:absolute;left:16px;top:707px;width:174px;height:46px;display:flex;align-items:center;justify-content:center;gap:6px;pointer-events:none}
+.vic{position:relative;flex:none;width:37px;height:25px;transform-origin:18.2px 13.2px}
+.vtx{font:500 16px/16px -apple-system,"SF Pro Text","SF Pro",system-ui,sans-serif;color:#fff;white-space:nowrap}
+.vic svg{display:block;width:37px;height:25px;overflow:visible}
+.vic .wl,.vic .wr{transform-box:view-box;transform-origin:18.2px 13.2px}
+/* tek seferlik titreşim bilgisi sheet'i */
+#dim{position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .3s}
+#dim.on{opacity:1;pointer-events:auto}
+#sheet{position:absolute;left:0;top:373px;width:393px;height:479px;background:url(sheet.png) 0 0/393px 479px no-repeat;transform:translateY(100%);transition:transform .38s cubic-bezier(.2,.8,.2,1);touch-action:none}
+#sheet.on{transform:none}
+#ok{position:absolute;left:25px;top:387px;width:343px;height:50px;border-radius:25px;border:0;background:none;cursor:pointer}
+#ok:active{background:rgba(0,0,0,.06)}
+#hx{position:absolute;left:-999px;opacity:0}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="holder"><div id="st">
+  <div id="feed"></div>
+  <div id="dim"></div>
+  <div id="sheet" role="dialog" aria-label="Vibe'ı hissettin mi?"><button id="ok" aria-label="Anladım"></button></div>
+  <label id="hx"><input type="checkbox" switch></label>
+</div></div>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const st = $('#st'), holder = $('#holder'), feed = $('#feed');
+  function fit(){ const v = window.visualViewport, w = v ? v.width : innerWidth, h = v ? v.height : innerHeight, k = Math.min(w/393, h/852);
+    st.style.transform = 'scale('+k+')'; holder.style.width = 393*k+'px'; holder.style.height = 852*k+'px';
+    st.style.setProperty('--rad', (w > 393*k+40 || h > 852*k+40) ? '36px' : '0'); }
+  addEventListener('resize', fit); window.visualViewport && visualViewport.addEventListener('resize', fit); fit();
+
+  // Figma'daki gradient Vibe ikonu (yüz + iki yandaki dalgalar), 37×25
+  const G = '<linearGradient id="vg" x1="0.106872" y1="-0.335343" x2="38.66" y2="21.8929" gradientUnits="userSpaceOnUse"><stop stop-color="#ED89EF"/><stop offset="0.5" stop-color="#7C5FE2"/><stop offset="1" stop-color="#55DEDC"/></linearGradient>';
+  const FACE = '<path d="M21.3592 15.7046C21.6989 15.233 22.2525 15.1234 22.6993 15.4333C23.1461 15.7434 23.2484 16.3151 22.9039 16.7819C21.8553 18.2034 20.5158 19.1693 18.7108 19.3797C18.5391 19.3995 18.365 19.4029 18.2162 19.4125L17.8915 19.3984C16.2917 19.2844 15.0177 18.5372 13.9498 17.3694C13.7758 17.179 13.6147 16.9739 13.4684 16.7613C13.1486 16.2968 13.2462 15.7374 13.6871 15.4333C14.1292 15.1283 14.6831 15.2313 15.0132 15.6867C15.5846 16.476 16.2961 17.089 17.2421 17.3751C18.4907 17.753 19.5783 17.3952 20.5493 16.5877C20.8589 16.3305 21.1237 16.0308 21.3592 15.7046Z"/>'
+    + '<path d="M13.2413 8.54016L13.2601 8.54298L13.2882 8.54955C13.3065 8.55402 13.3239 8.55956 13.3408 8.56456L13.3661 8.57207L13.3755 8.57489L13.3839 8.57864L16.0811 9.56968C16.1892 9.60909 16.3073 9.66369 16.4059 9.74424L16.4256 9.76019L16.4462 9.7799C16.5437 9.87664 16.5736 9.99155 16.5832 10.0333C16.5928 10.0746 16.598 10.1158 16.6001 10.1544L16.5983 10.2642C16.5948 10.3059 16.588 10.3514 16.5757 10.3965C16.5623 10.4458 16.5255 10.5602 16.4228 10.6527C16.3835 10.688 16.3445 10.7085 16.342 10.7099C16.3298 10.7168 16.3191 10.7225 16.312 10.7259C16.2974 10.733 16.2817 10.7396 16.2679 10.7456C16.2393 10.758 16.2022 10.7736 16.16 10.7907C16.0743 10.8252 15.9561 10.8717 15.8184 10.9249C15.5422 11.0315 15.1791 11.1691 14.8189 11.3049C14.4585 11.4409 14.0993 11.5751 13.8307 11.6756C13.6965 11.7259 13.5851 11.7685 13.5069 11.7976C13.4678 11.8123 13.4368 11.8236 13.4158 11.8314C13.4057 11.8352 13.3978 11.8379 13.3924 11.8399C13.3897 11.8409 13.3858 11.8427 13.3858 11.8427H13.3839L13.3577 11.8521C13.3137 11.8653 13.2745 11.8746 13.2404 11.8812C13.1931 11.8903 13.1498 11.8934 13.1108 11.8934C12.9669 11.8934 12.8162 11.8486 12.6923 11.7376C12.5764 11.6335 12.5073 11.4913 12.4989 11.334L12.498 11.3021V11.274C12.5046 11.1367 12.5602 11.0197 12.6341 10.9295C12.7127 10.8338 12.8118 10.7715 12.8856 10.7315L12.9091 10.7193L12.9335 10.709C12.9638 10.6972 13.1877 10.6155 13.5876 10.4688L14.2971 10.2097L12.9419 9.71515L12.94 9.71421H12.9382C12.8308 9.67388 12.724 9.60678 12.6388 9.50305C12.5567 9.40321 12.498 9.27267 12.498 9.12015C12.498 8.94337 12.5755 8.78939 12.6988 8.68188L12.7223 8.66311C12.8391 8.57072 12.9781 8.52797 13.1165 8.52796C13.1573 8.52798 13.199 8.53237 13.2413 8.54016Z"/>'
+    + '<path d="M22.0931 8.75883C22.9603 8.76545 23.6576 9.47744 23.6482 10.3467C23.6379 11.2102 22.9175 11.9044 22.0471 11.8906C21.1949 11.8766 20.505 11.1717 20.508 10.3167C20.5111 9.451 21.2228 8.75223 22.0931 8.75883Z"/>'
+    + '<path fill-rule="evenodd" clip-rule="evenodd" d="M19.0627 1.69579C19.076 1.74497 19.1167 1.73564 19.1528 1.73803C19.6791 1.76986 20.1977 1.85616 20.7126 1.96608C25.3325 2.95271 28.982 6.86296 29.6404 11.5227C29.6591 11.6556 29.7032 12.3101 29.7183 12.9567C29.7267 13.3166 29.7391 13.9671 29.6957 14.5193C29.6584 14.992 29.5687 15.3826 29.5278 15.576C28.5224 20.331 24.7101 23.9121 19.8905 24.638C19.6298 24.677 19.3604 24.664 19.1087 24.76H17.2561C17.2309 24.6898 17.1683 24.7178 17.1219 24.7131C16.6202 24.6626 16.1216 24.5877 15.6307 24.4766C11.0013 23.428 7.44989 19.5974 6.76856 14.9312C6.75109 14.8104 6.68194 14.1327 6.66626 13.4738C6.65071 12.8376 6.68687 12.2182 6.68973 12.1927C6.73249 11.8731 6.76623 11.5515 6.81924 11.2336C7.63311 6.38898 11.6066 2.52808 16.4969 1.81967C16.7504 1.78308 17.0135 1.79849 17.2561 1.69579H19.0627ZM18.1937 3.49768C12.8136 3.5079 8.43587 7.88687 8.45032 13.2448C8.46497 18.6043 12.8368 22.958 18.204 22.9581C23.5799 22.9581 27.964 18.5832 27.9586 13.2223C27.9532 7.85605 23.567 3.48765 18.1937 3.49768Z"/>';
+  const WR = '<path d="M36.9052 12.8028C37.0023 12.8043 36.9879 12.8984 36.9906 12.9651C37.1662 17.3877 35.9391 21.2778 32.652 24.3902C32.49 24.5436 32.4078 24.5236 32.2832 24.3705C32.1139 24.1633 31.9371 23.9591 31.7473 23.7708C31.62 23.6446 31.622 23.5713 31.7576 23.4452C32.9877 22.3065 33.9178 20.9531 34.6134 19.4322C35.5363 17.4143 35.8285 15.2826 35.7621 13.0862C35.759 12.99 35.6946 12.8717 35.8194 12.8046C36.1897 12.8027 36.5478 12.7974 36.9052 12.8028Z"/>'
+    + '<path d="M33.0095 12.5315C33.1536 12.5109 33.2301 12.5206 33.2413 12.708C33.3424 14.4517 33.2212 16.1714 32.6285 17.8274C32.0615 19.4117 31.1406 20.7672 29.875 21.8854C29.7506 21.9948 29.6945 21.9828 29.6019 21.8629C29.4023 21.6033 29.1895 21.3525 28.9675 21.0802L28.9543 21.053C28.9367 20.9911 29.0049 20.955 29.0566 20.9085C31.4362 18.7657 32.2323 16.0367 31.9988 12.9342C31.9829 12.7206 32.0111 12.6326 32.24 12.6235C32.4972 12.6132 32.7534 12.5681 33.0095 12.5315Z"/>';
+  const WL = '<path d="M8.18286 2.91489C8.32 2.82187 8.37441 2.84059 8.45126 2.97119C8.61681 3.25372 8.79626 3.52915 8.98245 3.82709C9.02193 3.91242 8.93781 3.94132 8.87264 3.98664C6.24394 5.81475 5.11298 8.42211 4.95634 11.5292C4.9454 11.7432 4.90652 11.8266 4.67855 11.807C4.42194 11.785 4.16125 11.7991 3.90243 11.8033C3.75712 11.8057 3.68274 11.7859 3.69502 11.5987C3.81296 9.85602 4.14802 8.16534 4.94321 6.59656C5.70399 5.09566 6.78726 3.86596 8.18286 2.91489Z"/>'
+    + '<path d="M5.74186 0.0825375C5.92167 -0.049278 5.99971 -0.0199651 6.10411 0.147293C6.24615 0.374157 6.39634 0.598348 6.56115 0.808925C6.67207 0.950488 6.66112 1.02339 6.51048 1.13176C5.14752 2.1076 4.05557 3.33425 3.1751 4.75619C2.00707 6.64272 1.44988 8.72057 1.24088 10.908C1.23194 11.0038 1.28197 11.1301 1.14985 11.1811L1.14891 11.1792C0.781315 11.1348 0.425363 11.096 0.0715303 11.0459C-0.0248139 11.0322 0.00209966 10.9407 0.00771335 10.8742C0.386852 6.46442 2.0911 2.75919 5.74186 0.0825375Z"/>';
+  const icon = n => '<svg viewBox="0 0 37 25" fill="url(#vg'+n+')"><defs>'+G.replace('id="vg"','id="vg'+n+'"')+'</defs><g>'+FACE+'</g><g class="wl">'+WL+'</g><g class="wr">'+WR+'</g></svg>';
+
+  // Akıştaki bupp!'lar (Figma: bupp! – Akış (haritadan açıldı, kaydırıldı) · Akış (Katıl) · Akış (İstek gönderildi))
+  const PAGES = ['b1.jpg','b2.jpg','b3.jpg'];
+  PAGES.forEach((src, i) => {
+    const p = document.createElement('section'); p.className = 'pg'; p.style.backgroundImage = 'url('+src+')';
+    p.innerHTML = '<button class="vbtn" aria-label="Vibe gönder"></button><div class="vin"><div class="vic">'+icon(i)+'</div><span class="vtx">Vibe</span></div>';
+    feed.appendChild(p);
+  });
+
+  const haptic = p => { try { navigator.vibrate && navigator.vibrate(p); } catch(e){} try { $('#hx').click(); } catch(e){} };
+  const LS = { get: k => { try { return localStorage.getItem(k); } catch(e){ return null; } }, set: k => { try { localStorage.setItem(k, '1'); } catch(e){} } };
+
+  // ---- titreme: ±12° dönme + ±2 px kayma, 3 gidiş-geliş, ~0,4 sn, sonunda yavaşlar; dalgalar bir kez dışarı atar ----
+  const SHAKE = 400;
+  function shake(ic){
+    ic.getAnimations({subtree: true}).forEach(a => a.cancel());   // art arda basılırsa baştan oynar
+    ic.animate([
+      {transform: 'translateX(0) rotate(0)'},
+      {transform: 'translateX(2px) rotate(12deg)', offset: .12},
+      {transform: 'translateX(-2px) rotate(-12deg)', offset: .3},
+      {transform: 'translateX(2px) rotate(10deg)', offset: .47},
+      {transform: 'translateX(-1.5px) rotate(-8deg)', offset: .63},
+      {transform: 'translateX(1px) rotate(5deg)', offset: .78},
+      {transform: 'translateX(-.5px) rotate(-2deg)', offset: .9},
+      {transform: 'translateX(0) rotate(0)'}
+    ], {duration: SHAKE, easing: 'cubic-bezier(.2,.6,.35,1)'});
+    ic.querySelectorAll('.wl,.wr').forEach(w => w.animate([
+      {transform: 'scale(1)', opacity: 1},
+      {transform: 'scale(1.2)', opacity: 0, offset: .55},
+      {transform: 'scale(1)', opacity: 0, offset: .56},
+      {transform: 'scale(1)', opacity: 1}
+    ], {duration: SHAKE, easing: 'ease-out'}));
+  }
+
+  let advanceT = 0;
+  feed.addEventListener('click', e => {
+    const b = e.target.closest('.vbtn'); if (!b) return;
+    const ic = b.nextElementSibling.querySelector('.vic'), tx = b.nextElementSibling.querySelector('.vtx');
+    haptic(30); shake(ic);                                    // titreme, telefonun titreşimiyle aynı anda başlar
+    clearTimeout(advanceT);
+    advanceT = setTimeout(() => {                             // titreme bitince
+      tx.textContent = 'Sıra onda';                         // titreme bitince butonda "Sıra onda" yazar
+      if (LS.get('vibeHapticInfoShown') !== '1') openSheet(); // ilk Vibe: titreşim bilgisi (1 kez)
+    }, SHAKE + 120);
+  });
+
+  // ---- "Vibe'ı hissettin mi?" sheet'i: Anladım / aşağı kaydır / karartmaya dokun → kapanır, bir daha açılmaz ----
+  const dim = $('#dim'), sheet = $('#sheet');
+  function openSheet(){ dim.classList.add('on'); sheet.style.transition = ''; sheet.style.transform = ''; sheet.classList.add('on'); }
+  function closeSheet(){ LS.set('vibeHapticInfoShown'); dim.classList.remove('on'); sheet.style.transition = ''; sheet.style.transform = ''; sheet.classList.remove('on'); }
+  $('#ok').onclick = closeSheet; dim.onclick = closeSheet;
+  let sy = null, k = () => st.getBoundingClientRect().height / 852;
+  sheet.addEventListener('pointerdown', e => { if (e.target.id === 'ok') return; sy = e.clientY; sheet.setPointerCapture(e.pointerId); sheet.style.transition = 'none'; });
+  sheet.addEventListener('pointermove', e => { if (sy === null) return; const d = Math.max(0, (e.clientY - sy) / k()); sheet.style.transform = 'translateY('+d+'px)'; });
+  const up = e => { if (sy === null) return; const d = (e.clientY - sy) / k(); sy = null; sheet.style.transition = ''; if (d > 90) closeSheet(); else sheet.style.transform = ''; };
+  sheet.addEventListener('pointerup', up); sheet.addEventListener('pointercancel', up);
+
+  // Sadece prototip: adres sonuna ?sifirla eklenirse titreşim bilgisi yeniden "ilk kez" gibi gösterilir
+  if (/sifirla/.test(location.search)) { try { localStorage.removeItem('vibeHapticInfoShown'); } catch(e){} }
+})();
+</script>
+</body>
+</html>
